@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Error Explainer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="page">
+
+        <header class="intro">
+            <h1>AI Error Explainer</h1>
+            <p>Paste a compiler error and get a plain-language explanation of what went wrong.</p>
+        </header>
+
+        <div class="field">
+            <label for="language">Language</label>
+            <select id="language">
+                <option value="Java">Java</option>
+                <option value="Python" disabled>Python (coming soon)</option>
+                <option value="C++" disabled>C++ (coming soon)</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="errorMessage">Error message</label>
+            <div class="terminal">
+                <div class="terminal-bar">
+                    <span>compiler output</span>
+                    <span id="counter">0 / 5000</span>
+                </div>
+                <textarea
+                    id="errorMessage"
+                    maxlength="5000"
+                    spellcheck="false"
+                    placeholder="Main.java:5: error: cannot find symbol"
+                ></textarea>
+            </div>
+        </div>
+
+        <div class="examples">
+            <span>Try an example:</span>
+            <button type="button" class="chip" data-example="cannot find symbol">cannot find symbol</button>
+            <button type="button" class="chip" data-example="missing return statement">missing return statement</button>
+            <button type="button" class="chip" data-example="variable total might not have been initialized">not initialized</button>
+            <button type="button" class="chip" data-example="non-static variable count cannot be referenced from a static context">static context</button>
+        </div>
+
+        <div class="actions">
+            <button id="explainButton" type="button" class="primary">Explain error</button>
+            <span class="hint">or press Ctrl + Enter</span>
+        </div>
+
+        <section class="result" id="resultBox" aria-live="polite">
+            <div class="result-head">
+                <h2>Explanation</h2>
+                <button id="copyButton" type="button" class="link-btn" hidden>Copy</button>
+            </div>
+            <p id="result" class="result-text is-empty">The explanation will appear here.</p>
+        </section>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
