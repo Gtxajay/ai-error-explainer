@@ -1,6 +1,7 @@
 // If these files are in src/main/resources/static, the page and the API share
 // the same address, so a relative URL works and no CORS setup is needed.
-const API_URL = "http://localhost:8080/api/errors/explain";
+
+const API_URL = "/api/errors/explain";
 
 const languageInput = document.getElementById("language");
 const errorInput = document.getElementById("errorMessage");

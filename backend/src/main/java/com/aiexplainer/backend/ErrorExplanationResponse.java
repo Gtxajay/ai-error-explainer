@@ -2,12 +2,15 @@ package com.aiexplainer.backend;
 
 public class ErrorExplanationResponse {
 
-    private String language;
-    private String explanation;
+    private final String language;
+    private final ExplanationDetails details;
 
-    public ErrorExplanationResponse(String language, String explanation) {
+    public ErrorExplanationResponse(
+            String language,
+            ExplanationDetails details) {
+
         this.language = language;
-        this.explanation = explanation;
+        this.details = details;
     }
 
     public String getLanguage() {
@@ -15,6 +18,18 @@ public class ErrorExplanationResponse {
     }
 
     public String getExplanation() {
-        return explanation;
+        return details.getExplanation();
+    }
+
+    public String getCause() {
+        return details.getCause();
+    }
+
+    public String getSolution() {
+        return details.getSolution();
+    }
+
+    public String getExample() {
+        return details.getExample();
     }
 }
