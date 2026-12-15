@@ -14,15 +14,15 @@
 
         <header class="intro">
             <h1>AI Error Explainer</h1>
-            <p>Paste a compiler error and get a plain-language explanation of what went wrong.</p>
+            <p>Paste a compiler error and get a plain-language explanation of what went wrong and how to fix it.</p>
         </header>
 
         <div class="field">
             <label for="language">Language</label>
-            <select id="language">
+            <select id="language" autocomplete="off">
                 <option value="Java">Java</option>
-                <option value="Python" disabled>Python (coming soon)</option>
-                <option value="C++" disabled>C++ (coming soon)</option>
+                <option value="Python">Python</option>
+                <option value="C++">C++</option>
             </select>
         </div>
 
@@ -31,15 +31,15 @@
             <div class="terminal">
                 <div class="terminal-bar">
                     <span>compiler output</span>
-                    <span id="counter">0 / 5000</span>
+                    <span class="bar-right">
+                        <button id="clearButton" type="button" class="bar-btn">Clear</button>
+                        <span id="counter">0 / 5000</span>
+                    </span>
                 </div>
-                <textarea
-                    id="errorMessage"
-                    maxlength="5000"
-                    spellcheck="false"
-                    placeholder="Main.java:5: error: cannot find symbol"
-                ></textarea>
+                <textarea id="errorMessage" maxlength="5000" spellcheck="false" autocomplete="off"
+                    autocapitalize="off" placeholder="Main.java:5: error: cannot find symbol"></textarea>
             </div>
+            <p class="note">Errors the built-in rules don't cover are sent to an AI service. Don't paste passwords, keys or private code.</p>
         </div>
 
         <div class="examples">
@@ -56,13 +56,48 @@
         </div>
 
         <section class="result" id="resultBox" aria-live="polite">
-            <div class="result-head">
-                <h2>Explanation</h2>
-                <button id="copyButton" type="button" class="link-btn" hidden>Copy</button>
-            </div>
-            <p id="result" class="result-text is-empty">The explanation will appear here.</p>
-        </section>
 
+            <div class="empty" id="emptyState">
+                <p>Your explanation will appear here.</p>
+            </div>
+
+            <div class="loading" id="loadingState" hidden>
+                <p id="loadingText">Looking up this error...</p>
+                <span class="skel"></span>
+                <span class="skel"></span>
+                <span class="skel short"></span>
+            </div>
+
+            <div class="error-box" id="errorState" hidden></div>
+
+            <article id="answer" hidden>
+                <div class="answer-head">
+                    <h2>Explanation</h2>
+                    <button id="copyButton" type="button" class="link-btn">Copy all</button>
+                </div>
+                <p id="result" class="lead"></p>
+
+                <div class="pair">
+                    <section class="block" id="causeBlock">
+                        <h3>Cause</h3>
+                        <p id="cause"></p>
+                    </section>
+                    <section class="block" id="solutionBlock">
+                        <h3>Solution</h3>
+                        <div id="solution"></div>
+                    </section>
+                </div>
+
+                <section class="code" id="exampleBlock">
+                    <div class="code-bar">
+                        <span>corrected example <em id="legend" hidden>· highlighted lines are new or changed</em></span>
+                        <button id="copyExample" type="button" class="bar-btn" title="Copies the code without the added/fixed comments">Copy</button>
+                    </div>
+                    <pre id="example"></pre>
+                </section>
+            </article>
+
+        </section>
     </main>
 
     <script src="script.js"></script>

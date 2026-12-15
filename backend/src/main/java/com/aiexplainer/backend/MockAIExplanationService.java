@@ -1,8 +1,15 @@
+
 package com.aiexplainer.backend;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 @Service
+@ConditionalOnProperty(
+        name = "gemini.enabled",
+        havingValue = "false",
+        matchIfMissing = true
+)
 public class MockAIExplanationService implements AIExplanationService {
 
     @Override

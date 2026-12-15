@@ -1,26 +1,137 @@
-// If these files are in src/main/resources/static, the page and the API share
-// the same address, so a relative URL works and no CORS setup is needed.
-
 const API_URL = "/api/errors/explain";
 
-const languageInput = document.getElementById("language");
-const errorInput = document.getElementById("errorMessage");
-const explainButton = document.getElementById("explainButton");
-const copyButton = document.getElementById("copyButton");
-const resultBox = document.getElementById("resultBox");
-const resultText = document.getElementById("result");
-const counter = document.getElementById("counter");
+const $ = (id) => document.getElementById(id);
 
-function showResult(text, type) {
-    resultText.textContent = text;
-    resultText.classList.toggle("is-empty", type === "empty");
-    resultBox.classList.toggle("is-error", type === "error");
-    copyButton.hidden = type !== "success";
-    copyButton.textContent = "Copy";
+const languageInput = $("language");
+const errorInput = $("errorMessage");
+const explainButton = $("explainButton");
+const clearButton = $("clearButton");
+const counter = $("counter");
+const loadingText = $("loadingText");
+const errorState = $("errorState");
+
+const states = {
+    empty: $("emptyState"),
+    loading: $("loadingState"),
+    error: errorState,
+    answer: $("answer")
+};
+
+let copyContent = "";
+let exampleContent = "";
+
+// A comment at the end of a line such as "// added" or "# fixed: reason"
+const MARK = /\s*(?:\/\/|#)\s*(?:added|add|fixed|fix|changed|change)\s*(?:[:\-–].*)?$/i;
+
+function setState(name) {
+    for (const [key, element] of Object.entries(states)) {
+        element.hidden = key !== name;
+    }
 }
 
 function updateCounter() {
     counter.textContent = errorInput.value.length + " / " + errorInput.maxLength;
+}
+
+// Text with `backticks` becomes <code> elements. Built with textContent, never innerHTML.
+function addInline(parent, text) {
+    text.split("`").forEach((part, i) => {
+        if (!part) return;
+        if (i % 2 === 1) {
+            const code = document.createElement("code");
+            code.textContent = part;
+            parent.appendChild(code);
+        } else {
+            parent.appendChild(document.createTextNode(part));
+        }
+    });
+}
+
+function setRichText(element, text) {
+    element.replaceChildren();
+    addInline(element, text);
+}
+
+function setSteps(element, text) {
+    element.replaceChildren();
+    const normalized = /^\s*1[.)]\s/.test(text)
+        ? text.replace(/\s+(?=\d+[.)]\s)/g, "\n")
+        : text;
+    const lines = normalized.split("\n")
+        .map((line) => line.replace(/^\s*(\d+[.)]|[-*])\s*/, "").trim())
+        .filter(Boolean);
+
+    if (lines.length < 2) {
+        addInline(element, lines[0] || text);
+        return;
+    }
+
+    const list = document.createElement("ol");
+    list.className = "steps";
+    lines.forEach((line) => {
+        const item = document.createElement("li");
+        addInline(item, line);
+        list.appendChild(item);
+    });
+    element.appendChild(list);
+}
+
+// One <span> per line, so added or fixed lines can be highlighted. Returns how many were marked.
+function setCode(element, code) {
+    element.replaceChildren();
+    let marked = 0;
+    code.replace(/\s+$/, "").split("\n").forEach((line) => {
+        const span = document.createElement("span");
+        span.className = "line";
+        if (MARK.test(line)) {
+            span.classList.add("mark");
+            marked++;
+        }
+        span.textContent = line;
+        element.appendChild(span);
+    });
+    return marked;
+}
+
+function stripMarks(code) {
+    return code.split("\n").map((line) => line.replace(MARK, "")).join("\n");
+}
+
+function showAnswer(data) {
+    const explanation = (data.explanation || "No explanation available.").trim();
+    const cause = (data.cause || "").trim();
+    const solution = (data.solution || "").trim();
+    const example = (data.example || "").trim();
+
+    setRichText($("result"), explanation);
+
+    $("causeBlock").hidden = !cause;
+    $("solutionBlock").hidden = !solution;
+    $("causeBlock").parentElement.hidden = !cause && !solution;
+    if (cause) setRichText($("cause"), cause);
+    if (solution) setSteps($("solution"), solution);
+
+    $("exampleBlock").hidden = !example;
+    $("legend").hidden = true;
+    if (example) {
+        const marked = setCode($("example"), example);
+        $("legend").hidden = marked === 0;
+    }
+
+    exampleContent = stripMarks(example);
+
+    copyContent = "Explanation:\n" + explanation;
+    if (cause) copyContent += "\n\nCause:\n" + cause;
+    if (solution) copyContent += "\n\nSolution:\n" + solution;
+    if (example) copyContent += "\n\nExample:\n" + exampleContent;
+
+    setState("answer");
+    $("resultBox").scrollIntoView({ block: "nearest" });
+}
+
+function showError(message) {
+    errorState.textContent = message;
+    setState("error");
 }
 
 async function explainError() {
@@ -28,14 +139,20 @@ async function explainError() {
     const errorMessage = errorInput.value.trim();
 
     if (!errorMessage) {
-        showResult("Paste an error message first.", "error");
+        showError("Paste an error message first.");
         errorInput.focus();
         return;
     }
 
     explainButton.disabled = true;
     explainButton.textContent = "Explaining...";
-    showResult("Looking up this error...", "empty");
+    loadingText.textContent = "Looking up this error...";
+    setState("loading");
+
+    // AI answers can take a few seconds, so say so instead of looking frozen
+    const slowTimer = setTimeout(() => {
+        loadingText.textContent = "Still working. AI answers can take a few seconds.";
+    }, 4000);
 
     try {
         const response = await fetch(API_URL, {
@@ -44,42 +161,64 @@ async function explainError() {
             body: JSON.stringify({ language, errorMessage })
         });
 
-        // The body may not be JSON (for example a server crash page), so guard it.
         let data = {};
         try {
             data = await response.json();
         } catch (e) {
-            // keep data as {}
+            // Response was not valid JSON.
         }
 
         if (!response.ok) {
             const fallback = response.status === 400
                 ? "The request was not valid. Check your input and try again."
                 : "The server returned an error (" + response.status + ").";
-            showResult(data.message || fallback, "error");
+            showError(data.message || fallback);
             return;
         }
 
-        showResult(data.explanation, "success");
+        showAnswer(data);
 
     } catch (error) {
         console.error("API error:", error);
-        showResult("Could not reach the server. Make sure the Spring Boot app is running.", "error");
+        showError("Could not reach the server. Make sure the Spring Boot app is running.");
     } finally {
+        clearTimeout(slowTimer);
         explainButton.disabled = false;
         explainButton.textContent = "Explain error";
     }
 }
 
-explainButton.addEventListener("click", explainError);
+async function copyText(button, text, idleLabel) {
+    try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+    } catch (e) {
+        button.textContent = "Copy failed";
+    }
+    setTimeout(() => { button.textContent = idleLabel; }, 1800);
+}
 
+// Browsers like to restore form fields after a refresh. Start clean every time.
+function resetForm() {
+    errorInput.value = "";
+    languageInput.selectedIndex = 0;
+    updateCounter();
+}
+
+explainButton.addEventListener("click", explainError);
 errorInput.addEventListener("input", updateCounter);
 
-// Ctrl+Enter (or Cmd+Enter on Mac) submits from inside the textarea
 errorInput.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         explainError();
     }
+});
+
+clearButton.addEventListener("click", () => {
+    errorInput.value = "";
+    updateCounter();
+    setState("empty");
+    errorInput.focus();
 });
 
 document.querySelectorAll(".chip").forEach((chip) => {
@@ -90,13 +229,8 @@ document.querySelectorAll(".chip").forEach((chip) => {
     });
 });
 
-copyButton.addEventListener("click", async () => {
-    try {
-        await navigator.clipboard.writeText(resultText.textContent);
-        copyButton.textContent = "Copied";
-    } catch (e) {
-        copyButton.textContent = "Copy failed";
-    }
-});
+$("copyButton").addEventListener("click", (e) => copyText(e.currentTarget, copyContent, "Copy all"));
+$("copyExample").addEventListener("click", (e) => copyText(e.currentTarget, exampleContent, "Copy"));
 
-updateCounter();
+// pageshow also fires on the back/forward buttons, not just on a normal load
+window.addEventListener("pageshow", resetForm);
