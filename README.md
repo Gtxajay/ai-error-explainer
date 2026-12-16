@@ -1,99 +1,182 @@
 # AI Error Explainer
 
-Paste a Java compiler error, get a short explanation of what it means and where to look.
+An AI-powered programming error explanation tool built with Java, Spring Boot, and Gemini.
 
-I started this while learning Java and Spring Boot. Messages like `cannot find symbol` are confusing when you're new, and I wanted a small tool that explains what they mean in a sentence or two.
+Paste a compiler error, source code, or both. AI Error Explainer analyses the input and provides a clear explanation, identifies the cause, suggests a solution, and shows a corrected example.
 
-It doesn't use AI yet. The backend matches your error text against a list of known Java errors and returns an explanation I wrote by hand. Adding a real AI model for errors that aren't on the list is the next thing I want to try.
+## Features
 
-## What it does
+- Supports Java, Python, and C++.
+- Accepts compiler errors, source code, or both together.
+- Explains errors using four sections:
+  - Explanation
+  - Cause
+  - Solution
+  - Example
+- Uses built-in language-specific rules for known errors.
+- Uses Google Gemini AI for deeper analysis and unsupported errors.
+- Analyses compiler errors alongside source code when both are provided.
+- Includes a mock AI implementation when Gemini is disabled.
+- Responsive terminal-inspired frontend.
+- Copyable explanations.
+- Keyboard shortcut: `Ctrl + Enter` (or `Cmd + Enter`).
+- Input validation and request timeout handling.
 
-- Takes a Java compiler error (up to 5,000 characters) and returns an explanation.
-- Handles common errors such as `cannot find symbol`, `incompatible types`, `missing return statement`, and `unreported exception`.
-- Rejects empty input and input that is too long with a 400 response.
-- Python and C++ appear in the dropdown but are disabled for now.
-- The page looks like terminal output on purpose, since that's where these errors come from.
+## Tech Stack
 
-## Running it locally
+### Backend
+- Java 25
+- Spring Boot 4.2.0
+- Maven
+- Spring Web
+- Jakarta Validation
+- Google Gemini API
 
-You need Git and a JDK (the project is set up for Java 25). Maven isn't required because the Maven Wrapper is included.
+### Frontend
+- HTML
+- CSS
+- JavaScript
+
+## Running Locally
+
+### Requirements
+
+- Git
+- JDK 25
+- Internet connection if using Gemini AI
+
+Maven is not required because the project includes the Maven Wrapper.
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Gtxajay/ai-error-explainer.git
-cd ai-error-explainer/backend
-./mvnw spring-boot:run
+cd ai-error-explainer
 ```
 
-On Windows, use:
-
-```bash
-mvnw.cmd spring-boot:run
-```
-
-Then open [http://localhost:8080](http://localhost:8080).
-
-Spring Boot serves the frontend itself, so there is no separate frontend server to start.
-
-## API
-
-### Health check
-
-`GET /api/health`
-
-Returns a small JSON response to check whether the application is running.
-
-### Explain error
-
-`POST /api/errors/explain`
-
-Takes a programming language and the error text.
-
-Example request:
-
-```json
-{
-  "language": "Java",
-  "errorMessage": "cannot find symbol"
-}
-```
-
-Example response:
-
-```json
-{
-  "language": "Java",
-  "explanation": "Java cannot find a variable, method, or class. Check its spelling and declaration."
-}
-```
-
-A few other cases:
-
-- Empty `language` or `errorMessage`, or an error over 5,000 characters: returns HTTP 400 with a JSON response.
-- A language other than Java: returns an explanation saying that the language isn't supported yet.
-- Java error text that isn't on the list: returns an explanation saying that the error isn't supported yet.
-
-## How the matching works
-
-`ErrorExplanationService` keeps a map from a piece of error text to an explanation.
-
-When a request comes in, it lowercases the error message and checks each key using `contains`. If multiple keys match, the matching key with the longest length wins.
-
-The keys contain only the part of each message that stays consistent. Real messages include names, like `variable total might not have been initialized`, so the key is `might not have been initialized`.
-
-Some errors read differently depending on the Java version. For example, `class, interface, enum, or record expected` was `class, interface, or enum expected` in older versions, so both patterns are included.
-
-## Tests
-
-To run the backend tests:
+### 2. Start the backend
 
 ```bash
 cd backend
-./mvnw test
+./mvnw spring-boot:run
 ```
 
-This runs the unit tests for the error explanation logic and the Spring Boot application test.
+On Windows:
 
-## Project layout
+```powershell
+mvnw.cmd spring-boot:run
+```
+
+### 3. Open the application
+
+Visit:
+
+http://localhost:8080
+
+Spring Boot serves the frontend directly. You don't need to start a separate frontend server.
+
+## Gemini AI Configuration
+
+Gemini integration is optional.
+
+The application uses the mock AI implementation by default, so a fresh clone can run without an API key.
+
+To enable Gemini, configure these environment variables:
+
+```bash
+export GEMINI_ENABLED=true
+export GEMINI_API_KEY="your-api-key"
+export GEMINI_MODEL="gemini-3.5-flash-lite"
+```
+
+Start the application:
+
+```bash
+./mvnw spring-boot:run
+```
+
+### Important
+
+- Never commit your Gemini API key.
+- Keep API keys in environment variables.
+- Do not place API keys in frontend JavaScript.
+- Set `GEMINI_ENABLED=false` to use the default mock implementation.
+
+## API Documentation
+
+### Health Check
+
+**GET** `/api/health`
+
+Checks whether the backend is running.
+
+### Explain Programming Error
+
+**POST** `/api/errors/explain`
+
+#### Request body
+
+```json
+{
+  "language": "Java",
+  "errorMessage": "incompatible types: java.lang.String cannot be converted to int",
+  "sourceCode": "public class Main { ... }"
+}
+```
+
+Both `errorMessage` and `sourceCode` are optional individually, but at least one must contain non-empty input.
+
+#### Response structure
+
+```json
+{
+  "language": "Java",
+  "explanation": "A String value cannot be assigned to an int variable.",
+  "cause": "The variable is declared as int but receives a String.",
+  "solution": "Change the variable type to String or provide an integer value.",
+  "example": "String number = \"hello\";"
+}
+```
+
+The example above illustrates the response structure.
+
+### Validation Limits
+
+| Input | Limit |
+|---|---:|
+| Error message | 5,000 characters |
+| Source code | 20,000 characters |
+
+Supported languages:
+
+- Java
+- Python
+- C++
+
+### HTTP Status Codes
+
+| Status | Meaning |
+|---|---|
+| 200 | Successful explanation |
+| 400 | Invalid input or validation failure |
+| 404 | Endpoint not found |
+| 405 | Unsupported HTTP method |
+| 415 | Unsupported content type |
+| 503 | AI provider unavailable |
+| 500 | Internal server error |
+
+## Testing
+
+Run the backend test suite:
+
+```bash
+cd backend
+./mvnw clean test
+```
+
+The project currently has 45 passing tests.
+
+## Project Structure
 
 ```text
 AI-error-explainer/
@@ -102,25 +185,13 @@ AI-error-explainer/
 │   ├── src/
 │   │   ├── main/
 │   │   │   ├── java/com/aiexplainer/backend/
-│   │   │   │   ├── BackendApplication.java
-│   │   │   │   ├── ErrorController.java
-│   │   │   │   ├── ErrorExplanationService.java
-│   │   │   │   ├── ErrorRequest.java
-│   │   │   │   ├── ErrorExplanationResponse.java
-│   │   │   │   ├── ErrorResponse.java
-│   │   │   │   ├── GlobalExceptionHandler.java
-│   │   │   │   ├── HealthController.java
-│   │   │   │   └── HealthResponse.java
-│   │   │   │
 │   │   │   └── resources/
 │   │   │       ├── static/
 │   │   │       │   ├── index.html
 │   │   │       │   ├── style.css
 │   │   │       │   └── script.js
 │   │   │       └── application.properties
-│   │   │
 │   │   └── test/
-│   │
 │   ├── pom.xml
 │   └── mvnw
 │
@@ -129,25 +200,21 @@ AI-error-explainer/
 │   ├── style.css
 │   └── script.js
 │
-└── README.md
+├── docs/
+├── README.md
+└── .gitignore
 ```
 
-The root `frontend/` directory contains the original frontend files. The copies inside `backend/src/main/resources/static/` are the ones Spring Boot serves.
+The root `frontend/` directory contains the original frontend files. The copies inside `backend/src/main/resources/static/` are served by Spring Boot.
 
-## Limits
+## Project Goals
 
-- Java only.
-- Matching is based on plain text patterns.
-- If you paste output containing several errors, the service returns one explanation for the longest matching pattern, not a separate explanation for every error.
-- The list of supported errors is limited. Anything outside it gets a "not supported yet" response.
+This project was started while learning Java and Spring Boot.
 
-## What's next
-
-- Fall back to an AI model when the error isn't on the list. The API key will stay on the backend.
-- Include variable or method names from the error in the explanation.
-- Add Python and C++ support.
-- Deploy the application so there's a public link to try.
+The goal is to build a practical tool that helps programmers understand errors instead of simply searching for error messages online.
 
 ## Author
 
-Ajay ([@Gtxajay](https://github.com/Gtxajay))
+Ajay — [@Gtxajay](https://github.com/Gtxajay)
+
+GitHub Repository: https://github.com/Gtxajay/ai-error-explainer

@@ -25,13 +25,15 @@ import java.util.Map;
 )
 public class GeminiAIExplanationService implements AIExplanationService {
 
-    private static final Logger log = LoggerFactory.getLogger(GeminiAIExplanationService.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(GeminiAIExplanationService.class);
 
-    // Shown to the user, so no technical details here
     private static final String MSG_BUSY =
             "The AI service is busy right now. Please try again in a minute.";
+
     private static final String MSG_FAILED =
             "The AI service could not answer right now. Please try again later.";
+
     private static final String MSG_UNREADABLE =
             "The AI service sent an answer that could not be read. Please try again.";
 
@@ -48,19 +50,22 @@ public class GeminiAIExplanationService implements AIExplanationService {
             @Value("${gemini.read-timeout-ms:20000}") int readTimeoutMs,
             @Value("${gemini.max-output-tokens:2048}") int maxOutputTokens) {
 
-        // enabled=true without a key is a setup mistake. Fail at startup, not on a user's request.
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException(
                     "gemini.enabled=true but GEMINI_API_KEY is not set. "
                             + "Set the key, or set GEMINI_ENABLED=false to use the mock.");
         }
 
-        // Without timeouts, a slow Gemini can leave a request hanging for minutes
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory factory =
+                new SimpleClientHttpRequestFactory();
+
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(readTimeoutMs);
 
-        this.restClient = RestClient.builder().requestFactory(factory).build();
+        this.restClient = RestClient.builder()
+                .requestFactory(factory)
+                .build();
+
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.model = model;
@@ -68,17 +73,27 @@ public class GeminiAIExplanationService implements AIExplanationService {
     }
 
     @Override
-    public ExplanationDetails explain(String language, String errorMessage) {
+    public ExplanationDetails explain(
+            String language,
+            String errorMessage,
+            String sourceCode) {
 
         Map<String, Object> requestBody = Map.of(
-                // Instructions go in systemInstruction, the user's text goes in contents.
-                // Keeping them apart makes it harder for pasted text to act as instructions.
                 "systemInstruction", Map.of(
-                        "parts", List.of(Map.of("text", AiPrompt.INSTRUCTIONS))
+                        "parts", List.of(
+                                Map.of("text", AiPrompt.INSTRUCTIONS)
+                        )
                 ),
                 "contents", List.of(
                         Map.of("parts", List.of(
-                                Map.of("text", AiPrompt.userMessage(language, errorMessage))
+                                Map.of(
+                                        "text",
+                                        AiPrompt.userMessage(
+                                                language,
+                                                errorMessage,
+                                                sourceCode
+                                        )
+                                )
                         ))
                 ),
                 "generationConfig", Map.of(
@@ -92,27 +107,51 @@ public class GeminiAIExplanationService implements AIExplanationService {
                 "https://generativelanguage.googleapis.com/v1beta/models/"
                         + model + ":generateContent";
 
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                JsonNode response = restClient.post()
+                        .uri(endpoint)
+                        .header("x-goog-api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(JsonNode.class);
+
+                return parseExplanation(extractText(response));
+
+            } catch (RestClientResponseException e) {
+                int status = e.getStatusCode().value();
+
+                log.warn("Gemini ({}) returned HTTP {} on attempt {}: {}",
+                        model, status, attempt,
+                        shorten(e.getResponseBodyAsString()));
+
+                boolean temporaryError = status == 429 || status == 503;
+
+                if (temporaryError && attempt < 3) {
+                    waitBeforeRetry(attempt);
+                    continue;
+                }
+
+                throw new AiProviderUnavailableException(
+                        temporaryError ? MSG_BUSY : MSG_FAILED, e);
+
+            } catch (RestClientException e) {
+                log.warn("Gemini ({}) request failed: {}", model, e.getMessage());
+                throw new AiProviderUnavailableException(MSG_FAILED, e);
+            }
+        }
+
+        throw new AiProviderUnavailableException(MSG_FAILED);
+    }
+
+    private void waitBeforeRetry(int attempt) {
+        long delay = 1000L * (1L << (attempt - 1));
+
         try {
-            JsonNode response = restClient.post()
-                    .uri(endpoint)
-                    .header("x-goog-api-key", apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(requestBody)
-                    .retrieve()
-                    .body(JsonNode.class);
-
-            return parseExplanation(extractText(response));
-
-        } catch (RestClientResponseException e) {
-            // Google answered with an error status (400, 403, 429, 503, ...)
-            int status = e.getStatusCode().value();
-            log.warn("Gemini ({}) returned HTTP {}: {}", model, status,
-                    shorten(e.getResponseBodyAsString()));
-            throw new AiProviderUnavailableException(status == 429 ? MSG_BUSY : MSG_FAILED, e);
-
-        } catch (RestClientException e) {
-            // No answer at all: timeout, no connection, ...
-            log.warn("Gemini ({}) request failed: {}", model, e.getMessage());
+            Thread.sleep(delay);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new AiProviderUnavailableException(MSG_FAILED, e);
         }
     }
@@ -140,17 +179,20 @@ public class GeminiAIExplanationService implements AIExplanationService {
 
         if (generatedText.isEmpty()) {
             log.warn("Gemini ({}) returned no text. finishReason={}, blockReason={}",
-                    model, finishReason,
-                    response.path("promptFeedback").path("blockReason").asString(""));
+                    model,
+                    finishReason,
+                    response.path("promptFeedback")
+                            .path("blockReason").asString(""));
+
             throw new AiProviderUnavailableException(MSG_FAILED);
         }
 
         if ("MAX_TOKENS".equals(finishReason)) {
-            // The JSON is probably cut off. The parse step below will fail.
-            log.warn("Gemini ({}) answer was cut off at {} tokens. "
-                    + "Raise gemini.max-output-tokens.", model, maxOutputTokens);
-        }
+    log.warn("Gemini ({}) answer was cut off at {} tokens.",
+            model, maxOutputTokens);
 
+    throw new AiProviderUnavailableException(MSG_UNREADABLE);
+}
         return generatedText.toString();
     }
 
@@ -160,6 +202,7 @@ public class GeminiAIExplanationService implements AIExplanationService {
             JsonNode result = objectMapper.readTree(stripCodeFence(text));
 
             String explanation = result.path("explanation").asString("");
+
             if (explanation.isBlank()) {
                 log.warn("Gemini ({}) JSON had no explanation", model);
                 throw new AiProviderUnavailableException(MSG_UNREADABLE);
@@ -173,23 +216,28 @@ public class GeminiAIExplanationService implements AIExplanationService {
             );
 
         } catch (JacksonException e) {
-            log.warn("Gemini ({}) answer was not valid JSON: {}", model, e.getMessage());
+            log.warn("Gemini ({}) answer was not valid JSON: {}",
+                    model, e.getMessage());
+
             throw new AiProviderUnavailableException(MSG_UNREADABLE, e);
         }
     }
 
-    // Some models wrap JSON in ```json fences even when told not to
     private String stripCodeFence(String text) {
         String t = text.trim();
+
         if (t.startsWith("```")) {
             int firstNewline = t.indexOf('\n');
+
             if (firstNewline != -1) {
                 t = t.substring(firstNewline + 1);
             }
+
             if (t.endsWith("```")) {
                 t = t.substring(0, t.length() - 3);
             }
         }
+
         return t.trim();
     }
 
@@ -197,7 +245,11 @@ public class GeminiAIExplanationService implements AIExplanationService {
         if (body == null) {
             return "";
         }
+
         String oneLine = body.replaceAll("\\s+", " ").trim();
-        return oneLine.length() > 300 ? oneLine.substring(0, 300) + "..." : oneLine;
+
+        return oneLine.length() > 300
+                ? oneLine.substring(0, 300) + "..."
+                : oneLine;
     }
 }

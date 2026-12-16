@@ -1,105 +1,218 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="Understand programming errors with clear explanations, causes, and corrected code examples.">
+
     <title>AI Error Explainer</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+        rel="stylesheet">
+
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <main class="page">
 
         <header class="intro">
             <h1>AI Error Explainer</h1>
-            <p>Paste a compiler error and get a plain-language explanation of what went wrong and how to fix it.</p>
+            <p>
+                Paste a compiler error and optionally include your source code
+                to understand what went wrong and how to fix it.
+            </p>
         </header>
 
-        <div class="field">
-            <label for="language">Language</label>
-            <select id="language" autocomplete="off">
-                <option value="Java">Java</option>
-                <option value="Python">Python</option>
-                <option value="C++">C++</option>
-            </select>
-        </div>
+        <div class="workspace">
 
-        <div class="field">
-            <label for="errorMessage">Error message</label>
-            <div class="terminal">
-                <div class="terminal-bar">
-                    <span>compiler output</span>
-                    <span class="bar-right">
-                        <button id="clearButton" type="button" class="bar-btn">Clear</button>
-                        <span id="counter">0 / 5000</span>
-                    </span>
-                </div>
-                <textarea id="errorMessage" maxlength="5000" spellcheck="false" autocomplete="off"
-                    autocapitalize="off" placeholder="Main.java:5: error: cannot find symbol"></textarea>
-            </div>
-            <p class="note">Errors the built-in rules don't cover are sent to an AI service. Don't paste passwords, keys or private code.</p>
-        </div>
+            <div class="input-panel">
 
-        <div class="examples">
-            <span>Try an example:</span>
-            <button type="button" class="chip" data-example="cannot find symbol">cannot find symbol</button>
-            <button type="button" class="chip" data-example="missing return statement">missing return statement</button>
-            <button type="button" class="chip" data-example="variable total might not have been initialized">not initialized</button>
-            <button type="button" class="chip" data-example="non-static variable count cannot be referenced from a static context">static context</button>
-        </div>
+                <!-- Programming language -->
+                <div class="field">
+                    <label for="language">Programming language</label>
 
-        <div class="actions">
-            <button id="explainButton" type="button" class="primary">Explain error</button>
-            <span class="hint">or press Ctrl + Enter</span>
-        </div>
-
-        <section class="result" id="resultBox" aria-live="polite">
-
-            <div class="empty" id="emptyState">
-                <p>Your explanation will appear here.</p>
-            </div>
-
-            <div class="loading" id="loadingState" hidden>
-                <p id="loadingText">Looking up this error...</p>
-                <span class="skel"></span>
-                <span class="skel"></span>
-                <span class="skel short"></span>
-            </div>
-
-            <div class="error-box" id="errorState" hidden></div>
-
-            <article id="answer" hidden>
-                <div class="answer-head">
-                    <h2>Explanation</h2>
-                    <button id="copyButton" type="button" class="link-btn">Copy all</button>
-                </div>
-                <p id="result" class="lead"></p>
-
-                <div class="pair">
-                    <section class="block" id="causeBlock">
-                        <h3>Cause</h3>
-                        <p id="cause"></p>
-                    </section>
-                    <section class="block" id="solutionBlock">
-                        <h3>Solution</h3>
-                        <div id="solution"></div>
-                    </section>
+                    <select id="language" autocomplete="off">
+                        <option value="Java">Java</option>
+                        <option value="Python">Python</option>
+                        <option value="C++">C++</option>
+                    </select>
                 </div>
 
-                <section class="code" id="exampleBlock">
-                    <div class="code-bar">
-                        <span>corrected example <em id="legend" hidden>· highlighted lines are new or changed</em></span>
-                        <button id="copyExample" type="button" class="bar-btn" title="Copies the code without the added/fixed comments">Copy</button>
+                <!-- Compiler error input -->
+                <div class="field">
+                    <label for="errorMessage">Error message</label>
+
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <span>compiler output</span>
+
+                            <span class="bar-right">
+                                <button id="clearButton" type="button" class="bar-btn">
+                                    Clear
+                                </button>
+
+                                <span id="counter">0 / 5000</span>
+                            </span>
+                        </div>
+
+                        <textarea id="errorMessage" maxlength="5000"
+                            spellcheck="false" autocomplete="off" autocapitalize="off"
+                            placeholder="Main.java:5: error: cannot find symbol"
+                            aria-describedby="errorNote"></textarea>
                     </div>
-                    <pre id="example"></pre>
-                </section>
-            </article>
 
-        </section>
+                    <p class="note" id="errorNote">
+                        Paste the compiler or runtime error here.
+                        Don't include passwords, API keys, or private information.
+                    </p>
+                </div>
+
+                <!-- Optional source code input -->
+                <div class="field">
+                    <label for="sourceCode">
+                        Source code
+                        <span class="optional-label">(optional)</span>
+                    </label>
+
+                    <div class="terminal">
+                        <div class="terminal-bar">
+                            <span>source code</span>
+                            <span>max 20,000 characters</span>
+                        </div>
+
+                        <textarea id="sourceCode" maxlength="20000"
+                            spellcheck="false" autocomplete="off" autocapitalize="off"
+                            placeholder="Paste your Java, Python or C++ code here..."
+                            aria-describedby="sourceNote"></textarea>
+                    </div>
+
+                    <p class="note" id="sourceNote">
+                        Including your code helps the AI identify the exact cause
+                        and suggest a more accurate solution.
+                    </p>
+                </div>
+
+                <!-- Example errors -->
+                <div class="examples">
+                    <span>Try an example:</span>
+
+                    <button type="button" class="chip" data-example="cannot find symbol">
+                        cannot find symbol
+                    </button>
+
+                    <button type="button" class="chip" data-example="missing return statement">
+                        missing return statement
+                    </button>
+
+                    <button type="button" class="chip"
+                        data-example="variable total might not have been initialized">
+                        not initialized
+                    </button>
+
+                    <button type="button" class="chip"
+                        data-example="non-static variable count cannot be referenced from a static context">
+                        static context
+                    </button>
+                </div>
+
+                <!-- Explain action -->
+                <div class="actions">
+                    <button id="explainButton" type="button" class="primary">
+                        Explain error
+                    </button>
+
+                    <span class="hint">or press Ctrl + Enter</span>
+                </div>
+
+            </div>
+
+            <!-- Result area -->
+            <section class="result" id="resultBox"
+                aria-live="polite" aria-busy="false">
+
+                <!-- Empty state -->
+                <div class="empty" id="emptyState">
+                    <p>Your explanation will appear here.</p>
+                </div>
+
+                <!-- Loading state -->
+                <div class="loading" id="loadingState" hidden>
+                    <p id="loadingText">Looking up this error...</p>
+
+                    <span class="skel"></span>
+                    <span class="skel"></span>
+                    <span class="skel short"></span>
+                </div>
+
+                <!-- Error state -->
+                <div class="error-box" id="errorState" role="alert" hidden></div>
+
+                <!-- Answer state -->
+                <article id="answer" hidden>
+
+                    <div class="answer-head">
+                        <h2>Explanation</h2>
+
+                        <button id="copyButton" type="button" class="link-btn">
+                            Copy all
+                        </button>
+                    </div>
+
+                    <p id="result" class="lead"></p>
+
+                    <div class="pair">
+
+                        <section class="block" id="causeBlock">
+                            <h3>Cause</h3>
+                            <p id="cause"></p>
+                        </section>
+
+                        <section class="block" id="solutionBlock">
+                            <h3>Solution</h3>
+                            <div id="solution"></div>
+                        </section>
+
+                    </div>
+
+                    <!-- Corrected code example -->
+                    <section class="code" id="exampleBlock">
+
+                        <div class="code-bar">
+                            <span>
+                                corrected example
+                                <em id="legend" hidden>
+                                    · highlighted lines are new or changed
+                                </em>
+                            </span>
+
+                            <button id="copyExample" type="button" class="bar-btn"
+                                title="Copies code without added or fixed comments">
+                                Copy
+                            </button>
+                        </div>
+
+                        <pre id="example"></pre>
+
+                    </section>
+
+                </article>
+
+            </section>
+
+        </div>
+
     </main>
 
     <script src="script.js"></script>
 </body>
+
 </html>

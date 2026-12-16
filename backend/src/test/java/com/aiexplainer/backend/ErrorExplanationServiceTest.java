@@ -1,3 +1,4 @@
+
 package com.aiexplainer.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +32,9 @@ class ErrorExplanationServiceTest {
     @BeforeEach
     void setUp() {
         service = new ErrorExplanationService(
-                List.of(new JavaRules(), new PythonRules(), new CppRules()), ai);
+                List.of(new JavaRules(), new PythonRules(), new CppRules()),
+                ai
+        );
     }
 
     static Stream<Arguments> knownErrors() {
@@ -75,13 +78,15 @@ class ErrorExplanationServiceTest {
                 Arguments.of("C++", "no matching function for call to add()"),
                 Arguments.of("C++", "fatal error: missing.h: No such file or directory"),
                 Arguments.of("C++", "'Student' does not name a type"),
-                Arguments.of("C++", "Segmentation fault (core dumped)"));
+                Arguments.of("C++", "Segmentation fault (core dumped)")
+        );
     }
 
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("knownErrors")
     void shouldUseRulesForKnownErrors(String language, String error) {
-        ErrorExplanationResponse r = service.explain(language, error);
+        ErrorExplanationResponse r =
+                service.explain(language, error, "");
 
         assertTrue(r.getExplanation() != null && !r.getExplanation().isBlank());
         assertTrue(r.getCause() != null && !r.getCause().isBlank());
@@ -91,30 +96,61 @@ class ErrorExplanationServiceTest {
         verifyNoInteractions(ai);
     }
 
+    @Test
+    void shouldReturnCanonicalLanguage() {
+        ErrorExplanationResponse r =
+                service.explain(" python ", "NameError: name 'x' is not defined", "");
 
-@Test
-void shouldReturnCanonicalLanguage() {
-    ErrorExplanationResponse r =
-            service.explain(" python ", "NameError: name 'x' is not defined");
-
-    assertEquals("Python", r.getLanguage());
-}
-
+        assertEquals("Python", r.getLanguage());
+    }
 
     @Test
     void shouldCallAiWithLanguageForUnknownError() {
-        ExplanationDetails aiResult = new ExplanationDetails("AI answer", "c", "s", "e");
-        when(ai.explain("Python", "weird error 42")).thenReturn(aiResult);
+        ExplanationDetails aiResult =
+                new ExplanationDetails("AI answer", "c", "s", "e");
 
-        ErrorExplanationResponse r = service.explain("python", "  weird error 42  ");
+        when(ai.explain("Python", "weird error 42", ""))
+                .thenReturn(aiResult);
+
+        ErrorExplanationResponse r =
+                service.explain("python", "  weird error 42  ", "");
 
         assertEquals("AI answer", r.getExplanation());
-        verify(ai).explain("Python", "weird error 42");
+
+        verify(ai).explain("Python", "weird error 42", "");
+    }
+
+    @Test
+    void shouldPassSourceCodeToAiForUnknownError() {
+        String sourceCode = """
+                public class Main {
+                    public static void main(String[] args) {
+                        System.out.println(total);
+                    }
+                }
+                """.trim();
+
+        ExplanationDetails aiResult =
+                new ExplanationDetails("AI answer", "c", "s", "e");
+
+        when(ai.explain("Java", "unknown compiler error", sourceCode))
+                .thenReturn(aiResult);
+
+        ErrorExplanationResponse r = service.explain(
+                "Java",
+                "unknown compiler error",
+                sourceCode
+        );
+
+        assertEquals("AI answer", r.getExplanation());
+
+        verify(ai).explain("Java", "unknown compiler error", sourceCode);
     }
 
     @Test
     void shouldRejectUnsupportedLanguage() {
-        ErrorExplanationResponse r = service.explain("Rust", "borrow error");
+        ErrorExplanationResponse r =
+                service.explain("Rust", "borrow error", "");
 
         assertTrue(r.getExplanation().startsWith("Sorry"));
         verifyNoInteractions(ai);
@@ -122,16 +158,20 @@ void shouldReturnCanonicalLanguage() {
 
     @Test
     void shouldEchoLanguage() {
-        assertEquals("Java", service.explain("Java", "cannot find symbol").getLanguage());
+        assertEquals(
+                "Java",
+                service.explain("Java", "cannot find symbol", "").getLanguage()
+        );
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = { " ", "\t" })
     void shouldHandleBlankError(String error) {
-        ErrorExplanationResponse r = service.explain("Java", error);
+        ErrorExplanationResponse r =
+                service.explain("Java", error, "");
 
-        assertEquals("Please provide an error message.", r.getExplanation());
+        assertEquals("Enter an error message or paste your source code first.", r.getExplanation());
         verifyNoInteractions(ai);
     }
 }
