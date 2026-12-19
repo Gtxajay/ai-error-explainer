@@ -1,6 +1,10 @@
 # AI Error Explainer
 
-An AI-powered programming error explanation tool built with Java, Spring Boot, and Gemini.
+An AI-powered programming error explanation tool built with Java, Spring Boot, and Google Gemini.
+
+**Understand errors. Find their causes. Learn how to fix them.**
+
+🚀 **[Live Demo](https://ai-error-explainer-dqil.onrender.com/)** · **[GitHub Repository](https://github.com/Gtxajay/ai-error-explainer)**
 
 Paste a compiler error, source code, or both. AI Error Explainer analyses the input and provides a clear explanation, identifies the cause, suggests a solution, and shows a corrected example.
 
@@ -8,15 +12,15 @@ Paste a compiler error, source code, or both. AI Error Explainer analyses the in
 
 - Supports Java, Python, and C++.
 - Accepts compiler errors, source code, or both together.
-- Explains errors using four sections:
+- Provides explanations in four sections:
   - Explanation
   - Cause
   - Solution
   - Example
 - Uses built-in language-specific rules for known errors.
-- Uses Google Gemini AI for deeper analysis and unsupported errors.
-- Analyses compiler errors alongside source code when both are provided.
+- Integrates Google Gemini AI for deeper analysis.
 - Includes a mock AI implementation when Gemini is disabled.
+- Analyses compiler errors alongside source code.
 - Responsive terminal-inspired frontend.
 - Copyable explanations.
 - Keyboard shortcut: `Ctrl + Enter` (or `Cmd + Enter`).
@@ -24,7 +28,7 @@ Paste a compiler error, source code, or both. AI Error Explainer analyses the in
 
 ## Tech Stack
 
-### Backend
+**Backend**
 - Java 25
 - Spring Boot 4.2.0
 - Maven
@@ -32,10 +36,15 @@ Paste a compiler error, source code, or both. AI Error Explainer analyses the in
 - Jakarta Validation
 - Google Gemini API
 
-### Frontend
+**Frontend**
 - HTML
 - CSS
 - JavaScript
+
+**Deployment**
+- Docker
+- Render
+- GitHub
 
 ## Running Locally
 
@@ -71,9 +80,11 @@ mvnw.cmd spring-boot:run
 
 Visit:
 
+```text
 http://localhost:8080
+```
 
-Spring Boot serves the frontend directly. You don't need to start a separate frontend server.
+Spring Boot serves the frontend directly. No separate frontend server is required.
 
 ## Gemini AI Configuration
 
@@ -138,7 +149,7 @@ Both `errorMessage` and `sourceCode` are optional individually, but at least one
 }
 ```
 
-The example above illustrates the response structure.
+The example illustrates the response structure.
 
 ### Validation Limits
 
@@ -147,11 +158,7 @@ The example above illustrates the response structure.
 | Error message | 5,000 characters |
 | Source code | 20,000 characters |
 
-Supported languages:
-
-- Java
-- Python
-- C++
+**Supported languages:** Java, Python, C++.
 
 ### HTTP Status Codes
 
@@ -174,13 +181,23 @@ cd backend
 ./mvnw clean test
 ```
 
-The project currently has 45 passing tests.
+**Latest verified test result:** 72 passing tests, 0 failures.
+
+## Deployment
+
+The application is deployed on Render using Docker.
+
+**Live application:**
+https://ai-error-explainer-dqil.onrender.com/
+
+The Gemini API key is configured through Render environment variables and is not stored in the repository.
 
 ## Project Structure
 
 ```text
 AI-error-explainer/
 │
+├── Dockerfile
 ├── backend/
 │   ├── src/
 │   │   ├── main/
@@ -189,17 +206,14 @@ AI-error-explainer/
 │   │   │       ├── static/
 │   │   │       │   ├── index.html
 │   │   │       │   ├── style.css
-│   │   │       │   └── script.js
+│   │   │       │   ├── script.js
+│   │   │       │   └── favicon.png
 │   │   │       └── application.properties
 │   │   └── test/
 │   ├── pom.xml
 │   └── mvnw
 │
 ├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-│
 ├── docs/
 ├── README.md
 └── .gitignore
@@ -215,6 +229,6 @@ The goal is to build a practical tool that helps programmers understand errors i
 
 ## Author
 
-Ajay — [@Gtxajay](https://github.com/Gtxajay)
+**Ajay** — [@Gtxajay](https://github.com/Gtxajay)
 
-GitHub Repository: https://github.com/Gtxajay/ai-error-explainer
+[GitHub Repository](https://github.com/Gtxajay/ai-error-explainer)
