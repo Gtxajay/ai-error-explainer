@@ -147,6 +147,23 @@ class ErrorExplanationServiceTest {
         verify(ai).explain("Java", "unknown compiler error", sourceCode);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "Java", "Python", "C++" })
+    void shouldPassSourceCodeOnlyToAi(String language) {
+        String sourceCode = "print(x)";
+        ExplanationDetails aiResult =
+                new ExplanationDetails("Source-only answer", "c", "s", "e");
+
+        when(ai.explain(language, "", sourceCode))
+                .thenReturn(aiResult);
+
+        ErrorExplanationResponse r = service.explain(language, "", sourceCode);
+
+        assertEquals(language, r.getLanguage());
+        assertEquals("Source-only answer", r.getExplanation());
+        verify(ai).explain(language, "", sourceCode);
+    }
+
     @Test
     void shouldRejectUnsupportedLanguage() {
         ErrorExplanationResponse r =

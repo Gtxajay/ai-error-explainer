@@ -1,5 +1,7 @@
 package com.aiexplainer.backend;
 
+import java.util.Comparator;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -23,6 +25,11 @@ public class GlobalExceptionHandler {
         String message = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
+                .sorted(Comparator
+                        .comparing(FieldError::getField,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(FieldError::getDefaultMessage,
+                                Comparator.nullsLast(Comparator.naturalOrder())))
                 .findFirst()
                 .map(FieldError::getDefaultMessage)
                 .orElse("The request is not valid.");

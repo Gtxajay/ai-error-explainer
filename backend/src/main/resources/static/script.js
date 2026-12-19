@@ -11,7 +11,8 @@ const CONFIG = Object.freeze({
     apiUrl: "/api/errors/explain",
     slowAfterMs: 4000,      // show the "still working" hint after this long
     timeoutMs: 60000,       // give up on a request after this long
-    copyResetMs: 1800       // how long "Copied" stays on a button
+    copyResetMs: 1800,      // how long "Copied" stays on a button
+    nearLimitRatio: 0.9     // highlight counter when >= 90% of maxLength
 });
 
 /* ---------- DOM references ---------- */
@@ -19,18 +20,26 @@ const CONFIG = Object.freeze({
 const $ = (id) => document.getElementById(id);
 
 const dom = {
-    language: $("language"),
+    siteHeader: $("siteHeader"),
+    scrollSentinel: $("scrollSentinel"),
+    languageGroup: $("languageGroup"),
     errorInput: $("errorMessage"),
     sourceInput: $("sourceCode"),
+    errorToggle: $("errorToggle"),
+    errorPanel: $("errorPanel"),
     explainButton: $("explainButton"),
     clearButton: $("clearButton"),
+    startExplaining: $("startExplaining"),
+    workspace: $("workspace"),
     counter: $("counter"),
+    sourceCounter: $("sourceCounter"),
     loadingText: $("loadingText"),
     errorState: $("errorState"),
     copyButton: $("copyButton"),
     copyExample: $("copyExample"),
     legend: $("legend"),
-    resultBox: $("resultBox")
+    resultBox: $("resultBox"),
+    resultHeading: $("resultHeading")
 };
 
 const states = {
@@ -55,9 +64,7 @@ let exampleContent = "";
 let isBusy = false;
 const copyTimers = new WeakMap();
 
-
-//  ----  Small helpers ---------
-
+/* ---------- Small helpers ---------- */
 
 function setState(name) {
     for (const [key, element] of Object.entries(states)) {
@@ -69,19 +76,42 @@ function prefersReducedMotion() {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function updateCounter() {
-    const max = dom.errorInput.maxLength > 0
-        ? " / " + dom.errorInput.maxLength.toLocaleString()
-        : "";
-    dom.counter.textContent = dom.errorInput.value.length.toLocaleString() + max;
+function getSelectedLanguage() {
+    const checked = dom.languageGroup.querySelector('input[name="language"]:checked');
+    return checked ? checked.value : "Java";
 }
 
+function setSelectedLanguage(value) {
+    const match = Array.from(dom.languageGroup.querySelectorAll('input[name="language"]'))
+        .find((radio) => radio.value === value);
+    if (match) match.checked = true;
+}
 
-//   Normalises text coming from the AI:
-//   - unifies line endings
-//   - repairs double-escaped line breaks (a literal backslash-n instead of a
-//     real newline), which some models produce
+function updateCharCounter(input, counterEl) {
+    const len = input.value.length;
+    const max = input.maxLength;
+    const suffix = max > 0 ? " / " + max.toLocaleString() : "";
+    counterEl.textContent = len.toLocaleString() + suffix;
 
+    const ratio = max > 0 ? len / max : 0;
+    counterEl.classList.toggle("is-at-limit", max > 0 && len >= max);
+    counterEl.classList.toggle("is-near-limit", ratio >= CONFIG.nearLimitRatio && len < max);
+}
+
+function updateAllCounters() {
+    updateCharCounter(dom.errorInput, dom.counter);
+    updateCharCounter(dom.sourceInput, dom.sourceCounter);
+}
+
+function setErrorExpanded(expanded) {
+    dom.errorToggle.setAttribute("aria-expanded", String(expanded));
+    dom.errorPanel.hidden = !expanded;
+}
+
+// Normalises text coming from the AI:
+// - unifies line endings
+// - repairs double-escaped line breaks (a literal backslash-n instead of a
+//   real newline), which some models produce
 function cleanText(value, { codeLike = false } = {}) {
     let text = typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : "";
 
@@ -106,9 +136,7 @@ function stripFences(code) {
         .replace(/\n?```\s*$/, "");
 }
 
-
-//  ----- Rendering------
-
+/* ---------- Rendering ---------- */
 
 /** Text with `backticks` becomes <code> elements. */
 function addInline(parent, text) {
@@ -160,10 +188,8 @@ function setSteps(element, text) {
     element.appendChild(list);
 }
 
-
-//   One <span class="line"> per line so changed lines can be highlighted.
-//   Returns how many lines carry a marker (used to show the legend)
-
+// One <span class="line"> per line so changed lines can be highlighted.
+// Returns how many lines carry a marker (used to show the legend).
 function setCode(element, code) {
     element.replaceChildren();
     let marked = 0;
@@ -227,10 +253,14 @@ function showAnswer(data) {
     if (example) copyContent += "\n\nExample:\n" + exampleContent;
 
     setState("answer");
-    dom.resultBox.scrollIntoView({
-        block: "nearest",
-        behavior: prefersReducedMotion() ? "auto" : "smooth"
-    });
+
+    if (window.matchMedia("(max-width: 900px)").matches) {
+        dom.resultBox.scrollIntoView({
+            block: "start",
+            behavior: prefersReducedMotion() ? "auto" : "smooth"
+        });
+        dom.resultHeading.focus({ preventScroll: true });
+    }
 }
 
 function showError(message) {
@@ -238,9 +268,7 @@ function showError(message) {
     setState("error");
 }
 
-
-//  ----------   API   --------------
-
+/* ---------- API ---------- */
 
 /** Friendly message for every failure the server can send back. */
 function messageForStatus(response, data) {
@@ -278,14 +306,14 @@ function looksLikeAnswer(data) {
 async function explainError() {
     if (isBusy) return;
 
-    const language = dom.language.value;
+    const language = getSelectedLanguage();
     const errorMessage = dom.errorInput.value.trim();
     const sourceCode = dom.sourceInput.value.trim();
 
     // At least one input is required.
     if (!errorMessage && !sourceCode) {
-        showError("Enter an error message or paste your source code first.");
-        dom.errorInput.focus();
+        showError("Paste your source code or enter an error message first.");
+        dom.sourceInput.focus();
         return;
     }
 
@@ -354,6 +382,7 @@ function setBusy(busy) {
     dom.explainButton.disabled = busy;
     dom.explainButton.textContent = busy ? "Explaining..." : "Explain error";
     dom.explainButton.setAttribute("aria-busy", String(busy));
+    dom.resultBox.setAttribute("aria-busy", String(busy));
 
     if (busy) {
         dom.loadingText.textContent = "Looking up this error...";
@@ -361,9 +390,7 @@ function setBusy(busy) {
     }
 }
 
-
-//  ---------   Clipboard ----------
-
+/* ---------- Clipboard ---------- */
 
 async function writeClipboard(text) {
     if (navigator.clipboard && window.isSecureContext) {
@@ -401,21 +428,18 @@ async function copyText(button, text, idleLabel) {
     }, CONFIG.copyResetMs));
 }
 
-
-// --------------   Form handling ---------------
-
+/* ---------- Form handling ---------- */
 
 function clearAnswer() {
     copyContent = "";
     exampleContent = "";
 }
 
-/** Start clean every time. */
 function resetForm() {
     dom.errorInput.value = "";
     dom.sourceInput.value = "";
-    dom.language.selectedIndex = 0;
-    updateCounter();
+    setSelectedLanguage("Java");
+    updateAllCounters();
     clearAnswer();
     setState("empty");
 }
@@ -427,39 +451,62 @@ function onSubmitShortcut(event) {
     }
 }
 
-
-// --------------   Events   -------------
-
+/* ---------- Events ---------- */
 
 dom.explainButton.addEventListener("click", explainError);
 
-dom.errorInput.addEventListener("input", updateCounter);
+dom.errorInput.addEventListener("input", () =>
+    updateCharCounter(dom.errorInput, dom.counter)
+);
+dom.sourceInput.addEventListener("input", () =>
+    updateCharCounter(dom.sourceInput, dom.sourceCounter)
+);
+
 dom.errorInput.addEventListener("keydown", onSubmitShortcut);
 dom.sourceInput.addEventListener("keydown", onSubmitShortcut);
 
+dom.errorToggle.addEventListener("click", () => {
+    const isExpanded = dom.errorToggle.getAttribute("aria-expanded") === "true";
+    setErrorExpanded(!isExpanded);
+    if (!isExpanded) {
+        dom.errorInput.focus();
+    }
+});
+
 dom.clearButton.addEventListener("click", () => {
     resetForm();
-    dom.errorInput.focus();
+    dom.sourceInput.focus();
+});
+
+dom.startExplaining.addEventListener("click", (event) => {
+    event.preventDefault();
+    const reduced = prefersReducedMotion();
+    dom.workspace.scrollIntoView({
+        block: "start",
+        behavior: reduced ? "auto" : "smooth"
+    });
+    setTimeout(() => {
+        dom.sourceInput.focus({ preventScroll: true });
+    }, reduced ? 0 : 350);
 });
 
 // Example chips: data-example (error text) is required.
-// Optional: data-language (select value) and data-code (sample source code).
+// Optional: data-language (radio value) and data-code (sample source code).
 document.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
         dom.errorInput.value = chip.dataset.example || "";
+        setErrorExpanded(true);
 
         if (chip.dataset.language) {
-            const match = Array.from(dom.language.options)
-                .find((option) => option.value === chip.dataset.language);
-            if (match) dom.language.value = match.value;
+            setSelectedLanguage(chip.dataset.language);
         }
 
         if (chip.dataset.code) {
             dom.sourceInput.value = chip.dataset.code;
         }
 
-        updateCounter();
-        dom.errorInput.focus();
+        updateAllCounters();
+        (chip.dataset.code ? dom.sourceInput : dom.errorInput).focus();
     });
 });
 
@@ -471,12 +518,78 @@ dom.copyExample.addEventListener("click", (event) =>
     copyText(event.currentTarget, exampleContent, "Copy")
 );
 
-// pageshow also fires on the back/forward buttons.
-window.addEventListener("pageshow", resetForm);
+// Preserve typed text on back/forward navigation; only clear stale loading state.
+window.addEventListener("pageshow", () => {
+    setBusy(false);
+    if (!states.loading.hidden) {
+        setState("empty");
+    }
+    updateAllCounters();
+});
+
+/* ---------- Scroll-aware header (progressive letter transform) ---------- */
+
+function progressSlice(value, start, end) {
+    const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
+    return t * t * (3 - 2 * t);
+}
+
+function initScrollHeader() {
+    if (!dom.siteHeader) return;
+
+    let rafId = 0;
+
+    function applyScrollProgress() {
+        rafId = 0;
+        const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        const maxScroll = Math.max(
+            0,
+            document.documentElement.scrollHeight - window.innerHeight
+        );
+        const p = maxScroll > 0 ? Math.min(1, y / maxScroll) : 0;
+
+        dom.siteHeader.classList.toggle("is-scrolled", y > 8);
+
+        if (prefersReducedMotion()) {
+            const compact = p >= 0.5 ? 1 : 0;
+            dom.siteHeader.style.setProperty("--p-full", String(1 - compact));
+            dom.siteHeader.style.setProperty("--p-a", String(compact));
+            dom.siteHeader.style.setProperty("--p-e1", String(compact));
+            dom.siteHeader.style.setProperty("--p-e2", String(compact));
+            return;
+        }
+
+        // Full-page sequential stages:
+        // top: AI Error Explainer -> early: A -> middle: AE -> near bottom: AEE
+        const pFull = 1 - progressSlice(p, 0.0, 0.08);
+        const pA = progressSlice(p, 0.08, 0.25);
+        const pE1 = progressSlice(p, 0.38, 0.58);
+        const pE2 = progressSlice(p, 0.78, 0.96);
+
+        dom.siteHeader.style.setProperty("--p-full", pFull.toFixed(3));
+        dom.siteHeader.style.setProperty("--p-a", pA.toFixed(3));
+        dom.siteHeader.style.setProperty("--p-e1", pE1.toFixed(3));
+        dom.siteHeader.style.setProperty("--p-e2", pE2.toFixed(3));
+    }
+
+    function onScrollOrResize() {
+        if (!rafId) {
+            rafId = window.requestAnimationFrame(applyScrollProgress);
+        }
+    }
+
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    if ("ResizeObserver" in window) {
+        new ResizeObserver(onScrollOrResize).observe(document.documentElement);
+    }
+    applyScrollProgress();
+}
 
 /* ---------- Accessibility: announce errors to screen readers ---------- */
 
 dom.errorState.setAttribute("role", "alert");
 dom.loadingText.setAttribute("aria-live", "polite");
 
-updateCounter();
+initScrollHeader();
+updateAllCounters();

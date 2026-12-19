@@ -17,6 +17,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 @Service
 @ConditionalOnProperty(
@@ -37,39 +39,94 @@ public class GeminiAIExplanationService implements AIExplanationService {
     private static final String MSG_UNREADABLE =
             "The AI service sent an answer that could not be read. Please try again.";
 
+    private static final int MAX_ATTEMPTS = 2;
+    private static final int CONNECT_TIMEOUT_MS = 5000;
+    private static final long DEFAULT_MAX_TOTAL_BUDGET_MS = 45_000L;
+
+    @FunctionalInterface
+    interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String apiKey;
     private final String model;
     private final int maxOutputTokens;
+    private final int readTimeoutMs;
+    private final long maxTotalBudgetMs;
+    private final LongSupplier nanoTimeSource;
+    private final Sleeper sleeper;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public GeminiAIExplanationService(
             ObjectMapper objectMapper,
             @Value("${gemini.api-key:}") String apiKey,
             @Value("${gemini.model:gemini-3.5-flash-lite}") String model,
-            @Value("${gemini.read-timeout-ms:20000}") int readTimeoutMs,
+            @Value("${gemini.read-timeout-ms:15000}") int readTimeoutMs,
             @Value("${gemini.max-output-tokens:2048}") int maxOutputTokens) {
+        this(
+                buildRestClient(validateReadTimeout(readTimeoutMs)),
+                objectMapper,
+                apiKey,
+                model,
+                readTimeoutMs,
+                maxOutputTokens,
+                DEFAULT_MAX_TOTAL_BUDGET_MS,
+                System::nanoTime,
+                Thread::sleep
+        );
+    }
+
+    GeminiAIExplanationService(
+            RestClient restClient,
+            ObjectMapper objectMapper,
+            String apiKey,
+            String model,
+            int readTimeoutMs,
+            int maxOutputTokens,
+            long maxTotalBudgetMs,
+            LongSupplier nanoTimeSource,
+            Sleeper sleeper) {
 
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException(
                     "gemini.enabled=true but GEMINI_API_KEY is not set. "
                             + "Set the key, or set GEMINI_ENABLED=false to use the mock.");
         }
+        validateReadTimeout(readTimeoutMs);
+        if (maxTotalBudgetMs <= 0) {
+            throw new IllegalArgumentException("maxTotalBudgetMs must be positive");
+        }
 
-        SimpleClientHttpRequestFactory factory =
-                new SimpleClientHttpRequestFactory();
-
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(readTimeoutMs);
-
-        this.restClient = RestClient.builder()
-                .requestFactory(factory)
-                .build();
-
+        this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.model = model;
+        this.readTimeoutMs = readTimeoutMs;
         this.maxOutputTokens = maxOutputTokens;
+        this.maxTotalBudgetMs = maxTotalBudgetMs;
+        this.nanoTimeSource = nanoTimeSource;
+        this.sleeper = sleeper;
+    }
+
+    private static int validateReadTimeout(int readTimeoutMs) {
+        if (readTimeoutMs <= 0) {
+            throw new IllegalArgumentException("gemini.read-timeout-ms must be positive");
+        }
+        return readTimeoutMs;
+    }
+
+    private static RestClient buildRestClient(int readTimeoutMs) {
+        SimpleClientHttpRequestFactory factory =
+                new SimpleClientHttpRequestFactory();
+
+        factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        factory.setReadTimeout(readTimeoutMs);
+
+        return RestClient.builder()
+                .requestFactory(factory)
+                .build();
     }
 
     @Override
@@ -107,7 +164,14 @@ public class GeminiAIExplanationService implements AIExplanationService {
                 "https://generativelanguage.googleapis.com/v1beta/models/"
                         + model + ":generateContent";
 
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        long deadlineNanos = nanoTimeSource.getAsLong()
+                + TimeUnit.MILLISECONDS.toNanos(maxTotalBudgetMs);
+
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            if (attempt > 1 && !hasBudgetForAttempt(deadlineNanos)) {
+                throw new AiProviderUnavailableException(MSG_BUSY);
+            }
+
             try {
                 JsonNode response = restClient.post()
                         .uri(endpoint)
@@ -128,8 +192,12 @@ public class GeminiAIExplanationService implements AIExplanationService {
 
                 boolean temporaryError = status == 429 || status == 503;
 
-                if (temporaryError && attempt < 3) {
+                if (temporaryError && attempt < MAX_ATTEMPTS
+                        && hasBudgetToRetry(attempt, deadlineNanos)) {
                     waitBeforeRetry(attempt);
+                    if (!hasBudgetForAttempt(deadlineNanos)) {
+                        throw new AiProviderUnavailableException(MSG_BUSY, e);
+                    }
                     continue;
                 }
 
@@ -145,11 +213,25 @@ public class GeminiAIExplanationService implements AIExplanationService {
         throw new AiProviderUnavailableException(MSG_FAILED);
     }
 
+    private boolean hasBudgetToRetry(int attempt, long deadlineNanos) {
+        long delayMs = 1000L * (1L << (attempt - 1));
+        long requiredMs = delayMs + CONNECT_TIMEOUT_MS + readTimeoutMs;
+        long remainingMs = TimeUnit.NANOSECONDS
+                .toMillis(deadlineNanos - nanoTimeSource.getAsLong());
+        return remainingMs >= requiredMs;
+    }
+
+    private boolean hasBudgetForAttempt(long deadlineNanos) {
+        long remainingMs = TimeUnit.NANOSECONDS
+                .toMillis(deadlineNanos - nanoTimeSource.getAsLong());
+        return remainingMs >= (long) CONNECT_TIMEOUT_MS + readTimeoutMs;
+    }
+
     private void waitBeforeRetry(int attempt) {
         long delay = 1000L * (1L << (attempt - 1));
 
         try {
-            Thread.sleep(delay);
+            sleeper.sleep(delay);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AiProviderUnavailableException(MSG_FAILED, e);

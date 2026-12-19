@@ -18,11 +18,23 @@ public class MockAIExplanationService implements AIExplanationService {
             String errorMessage,
             String sourceCode
     ) {
+        boolean hasError = errorMessage != null && !errorMessage.isBlank();
+        boolean hasSource = sourceCode != null && !sourceCode.isBlank();
+
+        if (!hasError && hasSource) {
+            return new ExplanationDetails(
+                    "[MOCK RESPONSE] Source code received for " + language + " analysis.",
+                    "A real AI model will inspect your " + language + " code to identify the cause.",
+                    "A real AI model will suggest step-by-step fixes for your code.",
+                    ""
+            );
+        }
+
         String message = "[MOCK RESPONSE] This " + language
                 + " error is not in our known error list: "
-                + errorMessage;
+                + (errorMessage == null ? "" : errorMessage);
 
-        if (sourceCode != null && !sourceCode.isBlank()) {
+        if (hasSource) {
             message += "\nSource code was also provided for analysis.";
         }
 

@@ -1,218 +1,351 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <meta name="description"
-        content="Understand programming errors with clear explanations, causes, and corrected code examples.">
+        content="Turn confusing compiler errors into clear explanations, causes, and practical solutions for Java, Python, and C++.">
 
     <title>AI Error Explainer</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 
 <body>
-    <main class="page">
+    <div id="scrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
+    <a class="skip-link" href="#workspace">Skip to workspace</a>
 
-        <header class="intro">
-            <h1>AI Error Explainer</h1>
-            <p>
-                Paste a compiler error and optionally include your source code
-                to understand what went wrong and how to fix it.
-            </p>
-        </header>
+    <header id="siteHeader" class="site-header">
+        <div class="container nav-inner">
+            <a class="brand" href="#top" aria-label="AI Error Explainer">
+                <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="1.5" y="1.5" width="21" height="21" rx="5" stroke="currentColor" stroke-width="1.6" />
+                    <path d="M7.5 9L10.5 12L7.5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    <path d="M12.5 15H16.5" stroke="#16845B" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <span class="brand-text-wrap" aria-hidden="true">
+                    <span class="brand-name">AI Error Explainer</span>
+                    <span class="brand-short">
+                        <span class="brand-letter brand-letter-a">A</span><em
+                            class="brand-letter brand-letter-e1 brand-short-accent">E</em><span
+                            class="brand-letter brand-letter-e2">E</span>
+                    </span>
+                </span>
+            </a>
 
-        <div class="workspace">
-
-            <div class="input-panel">
-
-                <!-- Programming language -->
-                <div class="field">
-                    <label for="language">Programming language</label>
-
-                    <select id="language" autocomplete="off">
-                        <option value="Java">Java</option>
-                        <option value="Python">Python</option>
-                        <option value="C++">C++</option>
-                    </select>
-                </div>
-
-                <!-- Compiler error input -->
-                <div class="field">
-                    <label for="errorMessage">Error message</label>
-
-                    <div class="terminal">
-                        <div class="terminal-bar">
-                            <span>compiler output</span>
-
-                            <span class="bar-right">
-                                <button id="clearButton" type="button" class="bar-btn">
-                                    Clear
-                                </button>
-
-                                <span id="counter">0 / 5000</span>
-                            </span>
-                        </div>
-
-                        <textarea id="errorMessage" maxlength="5000"
-                            spellcheck="false" autocomplete="off" autocapitalize="off"
-                            placeholder="Main.java:5: error: cannot find symbol"
-                            aria-describedby="errorNote"></textarea>
-                    </div>
-
-                    <p class="note" id="errorNote">
-                        Paste the compiler or runtime error here.
-                        Don't include passwords, API keys, or private information.
-                    </p>
-                </div>
-
-                <!-- Optional source code input -->
-                <div class="field">
-                    <label for="sourceCode">
-                        Source code
-                        <span class="optional-label">(optional)</span>
-                    </label>
-
-                    <div class="terminal">
-                        <div class="terminal-bar">
-                            <span>source code</span>
-                            <span>max 20,000 characters</span>
-                        </div>
-
-                        <textarea id="sourceCode" maxlength="20000"
-                            spellcheck="false" autocomplete="off" autocapitalize="off"
-                            placeholder="Paste your Java, Python or C++ code here..."
-                            aria-describedby="sourceNote"></textarea>
-                    </div>
-
-                    <p class="note" id="sourceNote">
-                        Including your code helps the AI identify the exact cause
-                        and suggest a more accurate solution.
-                    </p>
-                </div>
-
-                <!-- Example errors -->
-                <div class="examples">
-                    <span>Try an example:</span>
-
-                    <button type="button" class="chip" data-example="cannot find symbol">
-                        cannot find symbol
-                    </button>
-
-                    <button type="button" class="chip" data-example="missing return statement">
-                        missing return statement
-                    </button>
-
-                    <button type="button" class="chip"
-                        data-example="variable total might not have been initialized">
-                        not initialized
-                    </button>
-
-                    <button type="button" class="chip"
-                        data-example="non-static variable count cannot be referenced from a static context">
-                        static context
-                    </button>
-                </div>
-
-                <!-- Explain action -->
-                <div class="actions">
-                    <button id="explainButton" type="button" class="primary">
-                        Explain error
-                    </button>
-
-                    <span class="hint">or press Ctrl + Enter</span>
-                </div>
-
-            </div>
-
-            <!-- Result area -->
-            <section class="result" id="resultBox"
-                aria-live="polite" aria-busy="false">
-
-                <!-- Empty state -->
-                <div class="empty" id="emptyState">
-                    <p>Your explanation will appear here.</p>
-                </div>
-
-                <!-- Loading state -->
-                <div class="loading" id="loadingState" hidden>
-                    <p id="loadingText">Looking up this error...</p>
-
-                    <span class="skel"></span>
-                    <span class="skel"></span>
-                    <span class="skel short"></span>
-                </div>
-
-                <!-- Error state -->
-                <div class="error-box" id="errorState" role="alert" hidden></div>
-
-                <!-- Answer state -->
-                <article id="answer" hidden>
-
-                    <div class="answer-head">
-                        <h2>Explanation</h2>
-
-                        <button id="copyButton" type="button" class="link-btn">
-                            Copy all
-                        </button>
-                    </div>
-
-                    <p id="result" class="lead"></p>
-
-                    <div class="pair">
-
-                        <section class="block" id="causeBlock">
-                            <h3>Cause</h3>
-                            <p id="cause"></p>
-                        </section>
-
-                        <section class="block" id="solutionBlock">
-                            <h3>Solution</h3>
-                            <div id="solution"></div>
-                        </section>
-
-                    </div>
-
-                    <!-- Corrected code example -->
-                    <section class="code" id="exampleBlock">
-
-                        <div class="code-bar">
-                            <span>
-                                corrected example
-                                <em id="legend" hidden>
-                                    · highlighted lines are new or changed
-                                </em>
-                            </span>
-
-                            <button id="copyExample" type="button" class="bar-btn"
-                                title="Copies code without added or fixed comments">
-                                Copy
-                            </button>
-                        </div>
-
-                        <pre id="example"></pre>
-
-                    </section>
-
-                </article>
-
-            </section>
-
+            <nav class="site-nav" aria-label="Primary">
+                <a href="#how-it-works">How it works</a>
+                <a href="#features">Features</a>
+                <a href="#examples">Examples</a>
+            </nav>
         </div>
+    </header>
 
+    <main id="top">
+        <!-- Compact editorial hero -->
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="container hero-inner">
+                <p class="eyebrow">Less debugging. More building.</p>
+                <h1 id="hero-title" class="hero-title">
+                    Understand your errors.<br>
+                    <em>Fix your code.</em>
+                </h1>
+                <p class="hero-desc">
+                    Turn confusing compiler errors into clear explanations and practical solutions with AI.
+                </p>
+                <div class="hero-actions">
+                    <a id="startExplaining" class="cta-link" href="#workspace">
+                        Start explaining <span aria-hidden="true">&rarr;</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Developer workspace -->
+        <section id="workspace" class="workspace-section" aria-labelledby="workspace-heading">
+            <div class="container">
+                <div class="section-head">
+                    <h2 id="workspace-heading" class="section-title">Error Workspace</h2>
+                    <p class="section-subtitle">Select your language, paste your source code or compiler error, and get a structured
+                        breakdown.</p>
+                </div>
+
+                <div class="workspace">
+                    <!-- Left column: Inputs -->
+                    <div class="input-panel">
+                        <!-- Accessible segmented radio group for language -->
+                        <fieldset class="field language-field">
+                            <legend class="field-label">Programming language</legend>
+                            <div class="segmented" id="languageGroup" role="radiogroup"
+                                aria-label="Programming language">
+                                <label class="seg-option">
+                                    <input type="radio" name="language" value="Java" checked>
+                                    <span>Java</span>
+                                </label>
+                                <label class="seg-option">
+                                    <input type="radio" name="language" value="Python">
+                                    <span>Python</span>
+                                </label>
+                                <label class="seg-option">
+                                    <input type="radio" name="language" value="C++">
+                                    <span>C++</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <!-- Primary source code editor -->
+                        <div class="field">
+                            <label class="field-label" for="sourceCode">Source code</label>
+                            <div class="editor">
+                                <div class="editor-bar">
+                                    <span class="editor-tag">source code</span>
+                                    <span class="bar-right">
+                                        <button id="clearButton" type="button" class="bar-btn">Clear</button>
+                                        <span id="sourceCounter" class="counter">0 / 20,000</span>
+                                    </span>
+                                </div>
+                                <textarea id="sourceCode" maxlength="20000" spellcheck="false" autocomplete="off"
+                                    autocapitalize="off" placeholder="Paste your Java, Python, or C++ code here..."
+                                    aria-describedby="sourceNote"></textarea>
+                            </div>
+                            <p class="note" id="sourceNote">
+                                Paste your code to analyze it directly, or pair it with a compiler error below.
+                                Don't include passwords, API keys, or private information.
+                            </p>
+                        </div>
+
+                        <!-- Collapsible optional error message editor -->
+                        <div class="field">
+                            <button id="errorToggle" type="button" class="collapse-toggle" aria-expanded="false"
+                                aria-controls="errorPanel">
+                                <span class="collapse-left">
+                                    <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="none"
+                                        aria-hidden="true">
+                                        <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5"
+                                            stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                    <span>Error message</span>
+                                    <span class="optional-label">(optional)</span>
+                                </span>
+                                <span class="collapse-hint">Add compiler or runtime output if you have it</span>
+                            </button>
+
+                            <div id="errorPanel" class="collapse-panel" hidden>
+                                <div class="editor">
+                                    <div class="editor-bar">
+                                        <span class="editor-tag">compiler output</span>
+                                        <span id="counter" class="counter">0 / 5,000</span>
+                                    </div>
+                                    <textarea id="errorMessage" maxlength="5000" spellcheck="false" autocomplete="off"
+                                        autocapitalize="off" placeholder="Main.java:5: error: cannot find symbol"
+                                        aria-describedby="errorNote"></textarea>
+                                </div>
+                                <p class="note" id="errorNote">
+                                    Optional. Including the compiler or runtime error helps pinpoint the exact issue.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Example error presets -->
+                        <div id="examples" class="examples">
+                            <span class="examples-label">Try an example:</span>
+                            <div class="chips">
+                                <button type="button" class="chip" data-example="cannot find symbol">
+                                    cannot find symbol
+                                </button>
+                                <button type="button" class="chip" data-example="missing return statement">
+                                    missing return statement
+                                </button>
+                                <button type="button" class="chip"
+                                    data-example="variable total might not have been initialized">
+                                    not initialized
+                                </button>
+                                <button type="button" class="chip"
+                                    data-example="non-static variable count cannot be referenced from a static context">
+                                    static context
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Primary action -->
+                        <div class="actions">
+                            <button id="explainButton" type="button" class="primary">
+                                Explain error
+                            </button>
+                            <span class="hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+                        </div>
+                    </div>
+
+                    <!-- Right column: AI Result panel -->
+                    <section class="result" id="resultBox" aria-live="polite" aria-busy="false"
+                        aria-label="Explanation output">
+                        <!-- Empty state -->
+                        <div class="empty" id="emptyState">
+                            <div class="empty-mark" aria-hidden="true">
+                                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                                    <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor"
+                                        stroke-width="1.4" />
+                                    <path d="M9 11H19M9 15H15" stroke="currentColor" stroke-width="1.4"
+                                        stroke-linecap="round" />
+                                    <circle cx="19" cy="18" r="2" fill="#16845B" />
+                                </svg>
+                            </div>
+                            <h3>Ready to inspect</h3>
+                            <p>Paste a compiler error on the left or pick an example to see the explanation, root cause,
+                                step-by-step solution, and corrected code.</p>
+                        </div>
+
+                        <!-- Loading state -->
+                        <div class="loading" id="loadingState" hidden>
+                            <div class="loading-head">
+                                <span class="pulse-dot" aria-hidden="true"></span>
+                                <p id="loadingText">Looking up this error...</p>
+                            </div>
+                            <span class="skel"></span>
+                            <span class="skel"></span>
+                            <span class="skel short"></span>
+                        </div>
+
+                        <!-- Error state -->
+                        <div class="error-box" id="errorState" role="alert" hidden></div>
+
+                        <!-- Answer state -->
+                        <article id="answer" hidden>
+                            <div class="answer-head">
+                                <h2 id="resultHeading" tabindex="-1">Explanation</h2>
+                                <button id="copyButton" type="button" class="link-btn">Copy all</button>
+                            </div>
+
+                            <p id="result" class="lead"></p>
+
+                            <div class="pair">
+                                <section class="block" id="causeBlock">
+                                    <h3>Cause</h3>
+                                    <p id="cause"></p>
+                                </section>
+
+                                <section class="block" id="solutionBlock">
+                                    <h3>Solution</h3>
+                                    <div id="solution"></div>
+                                </section>
+                            </div>
+
+                            <section class="code" id="exampleBlock">
+                                <div class="code-bar">
+                                    <span>
+                                        corrected example
+                                        <em id="legend" hidden>&middot; + added / fixed, &minus; removed</em>
+                                    </span>
+                                    <button id="copyExample" type="button" class="bar-btn"
+                                        title="Copies code without added or fixed comments">
+                                        Copy
+                                    </button>
+                                </div>
+                                <pre id="example"></pre>
+                            </section>
+                        </article>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <!-- How it works -->
+        <section id="how-it-works" class="editorial-section">
+            <div class="container">
+                <div class="section-head">
+                    <h2 class="section-title">How it works</h2>
+                    <p class="section-subtitle">Three focused steps from cryptic stack trace to working code.</p>
+                </div>
+
+                <ol class="steps-grid">
+                    <li class="step-card">
+                        <span class="step-num">01</span>
+                        <h3>Paste your error</h3>
+                        <p>Drop in the compiler or runtime message from Java, Python, or C++.</p>
+                    </li>
+                    <li class="step-card">
+                        <span class="step-num">02</span>
+                        <h3>Add source code if needed</h3>
+                        <p>Expand the optional code editor to give context for a more precise diagnosis.</p>
+                    </li>
+                    <li class="step-card">
+                        <span class="step-num">03</span>
+                        <h3>Understand the cause and solution</h3>
+                        <p>Review a plain-language explanation, root cause, ordered fix steps, and corrected code.</p>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Features & Supported Languages -->
+        <section id="features" class="editorial-section editorial-alt">
+            <div class="container">
+                <div class="section-head">
+                    <h2 class="section-title">Built for clarity</h2>
+                    <p class="section-subtitle">Everything you need to diagnose compiler errors without the noise.</p>
+                </div>
+
+                <div class="features-grid">
+                    <div class="feature-item">
+                        <h3>Root cause analysis</h3>
+                        <p>Separates what the compiler said from why your code actually triggered it.</p>
+                    </div>
+                    <div class="feature-item">
+                        <h3>Step-by-step solution</h3>
+                        <p>Turns vague diagnostics into clear, ordered actions you can apply right away.</p>
+                    </div>
+                    <div class="feature-item">
+                        <h3>Highlighted corrected code</h3>
+                        <p>Shows fixed and removed lines in a clean diff view with one-click copy.</p>
+                    </div>
+                    <div class="feature-item">
+                        <h3>Java, Python, and C++</h3>
+                        <p>Dedicated support for three core languages with instant keyboard submission.</p>
+                    </div>
+                </div>
+
+                <div class="languages-strip" aria-label="Supported languages">
+                    <span class="languages-label">Supported languages</span>
+                    <div class="language-badges">
+                        <span class="lang-badge">Java</span>
+                        <span class="lang-badge">Python</span>
+                        <span class="lang-badge">C++</span>
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <script src="script.js"></script>
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="brand-name">AI Error Explainer</span>
+                <p>Clear explanations, causes, and corrected code for everyday compiler errors.</p>
+            </div>
+            <nav class="footer-links" aria-label="Footer">
+                <a href="#workspace">Workspace</a>
+                <a href="#how-it-works">How it works</a>
+                <a href="#features">Features</a>
+                <a href="#examples">Examples</a>
+            </nav>
+        </div>
+        <div class="container">
+            <div class="prototype-note">
+                <span class="proto-badge" aria-hidden="true">Prototype</span>
+                <p>Prototype. AI Error Explainer is an early prototype.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js?v=7"></script>
 </body>
 
 </html>

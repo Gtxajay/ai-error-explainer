@@ -1,5 +1,7 @@
 package com.aiexplainer.backend;
 
+import java.util.Objects;
+
 public class ErrorExplanationResponse {
 
     private final String language;
@@ -10,7 +12,7 @@ public class ErrorExplanationResponse {
             ExplanationDetails details) {
 
         this.language = language;
-        this.details = details;
+        this.details = Objects.requireNonNull(details, "details must not be null");
     }
 
     public String getLanguage() {
